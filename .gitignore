@@ -25,6 +25,7 @@ ENV/
 # ── Environment / Secrets ────────────────────────────────────────────────────
 .env
 .env.local
+.env.example
 .env.*.local
 *.pem
 *.key
@@ -85,3 +86,4 @@ grafana-data/
 .DS_Store
 Thumbs.db
 desktop.ini
+".env" 
