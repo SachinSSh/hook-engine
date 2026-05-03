@@ -1,0 +1,79 @@
+# k8s/worker-deployment.yaml
+# ─────────────────────────────────────────────────────────────────────────────
+# Kubernetes Deployment for the Celery worker.
+# Processes all pipeline queues: crawl, extract, classify, trend.
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hme-worker
+  labels:
+    app: hook-mining-engine
+    component: worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hook-mining-engine
+      component: worker
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: hook-mining-engine
+        component: worker
+    spec:
+      serviceAccountName: hme-service-account
+      terminationGracePeriodSeconds: 120    # Give tasks time to finish
+
+      containers:
+        - name: worker
+          image: hook-mining-engine:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - celery
+            - -A
+            - src.pipeline.celery_app.celery_app
+            - worker
+            - --loglevel=info
+            - --concurrency=4
+            - --queues=crawl,extract,classify,trend,default
+            - --hostname=worker@%h
+            - --max-tasks-per-child=100
+          envFrom:
+            - secretRef:
+                name: hme-secrets
+            - configMapRef:
+                name: hme-config
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          livenessProbe:
+            exec:
+              command:
+                - celery
+                - -A
+                - src.pipeline.celery_app.celery_app
+                - inspect
+                - ping
+                - -d
+                - worker@$HOSTNAME
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            timeoutSeconds: 15
+            failureThreshold: 3
+          volumeMounts:
+            - name: logs
+              mountPath: /app/logs
+
+      volumes:
+        - name: logs
+          emptyDir: {}

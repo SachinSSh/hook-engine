@@ -1,0 +1,122 @@
+# monitoring/alerts/crawl_failure.yml
+# ─────────────────────────────────────────────────────────────────────────────
+# Prometheus alert rules for crawl pipeline health.
+#
+# Alerts fire when:
+#   - Crawl tasks fail repeatedly
+#   - Pipeline throughput drops significantly
+#   - Source API errors exceed threshold
+#   - Weekly target post count is not met
+# ─────────────────────────────────────────────────────────────────────────────
+
+groups:
+  - name: crawl_pipeline_alerts
+    interval: 60s
+    rules:
+
+      # ── Crawl Task Failure ────────────────────────────────────────────────
+      - alert: CrawlTaskFailureHigh
+        expr: |
+          rate(pipeline_task_errors_total{task="crawl_task"}[1h]) > 0.1
+        for: 15m
+        labels:
+          severity: warning
+          component: crawler
+        annotations:
+          summary: "High crawl task failure rate"
+          description: |
+            Crawl tasks are failing at {{ $value | humanizePercentage }} per hour.
+            Check source API credentials, network connectivity, and rate limits.
+          runbook_url: "https://wiki.example.com/runbooks/crawl-failures"
+
+      # ── Zero Posts Crawled ────────────────────────────────────────────────
+      - alert: NoCrawlActivity
+        expr: |
+          increase(posts_crawled_total[6h]) == 0
+          and
+          day_of_week() == 0
+        for: 30m
+        labels:
+          severity: critical
+          component: crawler
+        annotations:
+          summary: "No posts crawled in 6 hours on crawl day"
+          description: |
+            The weekly crawl should be running (it's Sunday) but
+            no posts have been crawled in the last 6 hours.
+            Check Celery Beat, worker health, and source availability.
+
+      # ── Source API Errors ─────────────────────────────────────────────────
+      - alert: SourceAPIErrorsHigh
+        expr: |
+          rate(posts_failed_total[30m]) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+          component: sources
+        annotations:
+          summary: "High source API error rate for {{ $labels.platform }}"
+          description: |
+            Platform {{ $labels.platform }} is experiencing
+            {{ $value | humanize }} errors per second.
+            Error type: {{ $labels.error_type }}
+
+      # ── Classification Failures ───────────────────────────────────────────
+      - alert: ClassificationFailureHigh
+        expr: |
+          rate(pipeline_task_errors_total{task="classify_task"}[1h]) > 0.05
+        for: 15m
+        labels:
+          severity: warning
+          component: classifier
+        annotations:
+          summary: "High classification failure rate"
+          description: |
+            OpenAI classification is failing at an elevated rate.
+            Check API key validity, rate limits, and model availability.
+
+      # ── Pipeline Throughput Drop ──────────────────────────────────────────
+      - alert: PipelineThroughputLow
+        expr: |
+          increase(hooks_classified_total[24h]) < 10
+          and
+          day_of_week() >= 0
+          and
+          day_of_week() <= 1
+        for: 2h
+        labels:
+          severity: warning
+          component: pipeline
+        annotations:
+          summary: "Pipeline throughput is unusually low"
+          description: |
+            Only {{ $value }} hooks have been classified in the last 24 hours.
+            Expected at least 100+ during a crawl cycle.
+
+      # ── Worker Down ───────────────────────────────────────────────────────
+      - alert: CeleryWorkerDown
+        expr: |
+          up{job="hme-worker"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: worker
+        annotations:
+          summary: "Celery worker is down"
+          description: |
+            The Celery worker process is not responding to health checks.
+            Pipeline tasks will not be processed until the worker recovers.
+
+      # ── API Latency ──────────────────────────────────────────────────────
+      - alert: APILatencyHigh
+        expr: |
+          histogram_quantile(0.95, rate(api_request_duration_seconds_bucket[5m])) > 2.0
+        for: 10m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "API p95 latency exceeds 2 seconds"
+          description: |
+            The API p95 response time is {{ $value | humanizeDuration }}.
+            Check database query performance and connection pool health.

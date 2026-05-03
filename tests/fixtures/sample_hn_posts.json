@@ -1,0 +1,38 @@
+[
+  {
+    "objectID": "12345001",
+    "title": "Show HN: I built a tool to find viral hooks in social media posts",
+    "url": "https://example.com/viral-hooks",
+    "author": "hackernews_user1",
+    "points": 450,
+    "num_comments": 89,
+    "created_at": "2025-01-15T10:30:00.000Z",
+    "created_at_i": 1736936200,
+    "story_text": null,
+    "_tags": ["story", "show_hn"]
+  },
+  {
+    "objectID": "12345002",
+    "title": "The psychology behind viral content: What makes people click",
+    "url": "https://example.com/psychology-viral",
+    "author": "hackernews_user2",
+    "points": 320,
+    "num_comments": 67,
+    "created_at": "2025-01-15T14:00:00.000Z",
+    "created_at_i": 1736949600,
+    "story_text": null,
+    "_tags": ["story"]
+  },
+  {
+    "objectID": "12345003",
+    "title": "Ask HN: How do you write effective opening lines for blog posts?",
+    "url": null,
+    "author": "hackernews_user3",
+    "points": 280,
+    "num_comments": 145,
+    "created_at": "2025-01-14T08:00:00.000Z",
+    "created_at_i": 1736841600,
+    "story_text": "I've been blogging for 5 years and my biggest challenge is always the opening line. What techniques do you use to grab reader attention in the first sentence? I've tried questions, bold claims, and statistics — curious what works best for others.",
+    "_tags": ["story", "ask_hn"]
+  }
+]

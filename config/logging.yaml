@@ -1,0 +1,135 @@
+# config/logging.yaml
+# ─────────────────────────────────────────────────────────────────────────────
+# Structured JSON logging config for the Hook Mining Engine.
+# In production: JSON output → shipped to log aggregator (Datadog / Loki).
+# In development: colored console output for readability.
+# ─────────────────────────────────────────────────────────────────────────────
+
+version: 1
+disable_existing_loggers: false
+
+# ── Formatters ────────────────────────────────────────────────────────────────
+formatters:
+
+  # Development: human-readable colored output
+  console:
+    format: "%(asctime)s | %(levelname)-8s | %(name)-35s | %(message)s"
+    datefmt: "%Y-%m-%d %H:%M:%S"
+
+  # Production: structured JSON — parsed by log aggregators
+  json:
+    (): pythonjsonlogger.jsonlogger.JsonFormatter
+    format: "%(asctime)s %(levelname)s %(name)s %(funcName)s %(lineno)d %(message)s"
+    datefmt: "%Y-%m-%dT%H:%M:%S"
+    json_ensure_ascii: false
+
+# ── Handlers ──────────────────────────────────────────────────────────────────
+handlers:
+
+  console:
+    class: logging.StreamHandler
+    level: DEBUG
+    formatter: console
+    stream: ext://sys.stdout
+
+  json_console:
+    class: logging.StreamHandler
+    level: INFO
+    formatter: json
+    stream: ext://sys.stdout
+
+  # Rotating file handler: keeps last 7 days of logs, 50MB per file
+  rotating_file:
+    class: logging.handlers.TimedRotatingFileHandler
+    level: INFO
+    formatter: json
+    filename: logs/hook_mining_engine.log
+    when: midnight
+    interval: 1
+    backupCount: 7
+    encoding: utf-8
+
+  # Error-only file for fast incident triage
+  error_file:
+    class: logging.handlers.RotatingFileHandler
+    level: ERROR
+    formatter: json
+    filename: logs/errors.log
+    maxBytes: 52428800   # 50 MB
+    backupCount: 5
+    encoding: utf-8
+
+# ── Loggers ───────────────────────────────────────────────────────────────────
+loggers:
+
+  # Application loggers — one per major subsystem
+  hook_mining.sources:
+    level: INFO
+    handlers: [json_console, rotating_file]
+    propagate: false
+
+  hook_mining.crawler:
+    level: INFO
+    handlers: [json_console, rotating_file]
+    propagate: false
+
+  hook_mining.extractor:
+    level: INFO
+    handlers: [json_console, rotating_file]
+    propagate: false
+
+  hook_mining.classifier:
+    level: INFO
+    handlers: [json_console, rotating_file]
+    propagate: false
+
+  hook_mining.library:
+    level: INFO
+    handlers: [json_console, rotating_file]
+    propagate: false
+
+  hook_mining.pipeline:
+    level: INFO
+    handlers: [json_console, rotating_file]
+    propagate: false
+
+  # Third-party library noise control
+  scrapy:
+    level: WARNING
+    handlers: [json_console]
+    propagate: false
+
+  httpx:
+    level: WARNING
+    handlers: [json_console]
+    propagate: false
+
+  httpcore:
+    level: WARNING
+    handlers: [json_console]
+    propagate: false
+
+  sqlalchemy.engine:
+    level: WARNING     # Set to INFO to see raw SQL in dev
+    handlers: [json_console]
+    propagate: false
+
+  celery:
+    level: INFO
+    handlers: [json_console, rotating_file]
+    propagate: false
+
+  openai:
+    level: WARNING
+    handlers: [json_console]
+    propagate: false
+
+  urllib3:
+    level: WARNING
+    handlers: [json_console]
+    propagate: false
+
+# ── Root Logger ───────────────────────────────────────────────────────────────
+root:
+  level: INFO
+  handlers: [json_console, rotating_file, error_file]

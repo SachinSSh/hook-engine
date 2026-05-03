@@ -1,0 +1,293 @@
+# docker-compose.yml
+# ─────────────────────────────────────────────────────────────────────────────
+# Docker Compose configuration for the Hook Mining Engine.
+#
+# Services:
+#   postgres    PostgreSQL 16 with pgvector extension
+#   redis       Redis 7 (broker + cache + bloom filter)
+#   api         FastAPI application server
+#   worker      Celery worker (processes all 4 queues)
+#   beat        Celery beat scheduler (weekly crawl triggers)
+#   flower      Celery monitoring UI
+#   dashboard   Streamlit analytics dashboard
+#   prometheus  Metrics collection
+#   grafana     Metrics visualization
+#
+# Usage:
+#   Start all:          docker compose up -d
+#   Start infra only:   docker compose up -d postgres redis
+#   View logs:          docker compose logs -f api worker
+#   Stop all:           docker compose down
+#   Wipe volumes:       docker compose down -v
+# ─────────────────────────────────────────────────────────────────────────────
+
+version: "3.9"
+
+# ── Shared environment variables ──────────────────────────────────────────────
+x-app-env: &app-env
+  DATABASE_URL: postgresql+asyncpg://hme_user:hme_password@postgres:5432/hook_mining
+  REDIS_URL: redis://redis:6379/0
+  ENVIRONMENT: development
+  LOG_LEVEL: INFO
+
+# ── Shared build context ──────────────────────────────────────────────────────
+x-app-build: &app-build
+  build:
+    context: .
+    dockerfile: Dockerfile
+    target: production
+  env_file:
+    - .env
+  environment:
+    <<: *app-env
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+# ── Networks ──────────────────────────────────────────────────────────────────
+networks:
+  hme-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+# ── Volumes ───────────────────────────────────────────────────────────────────
+volumes:
+  postgres-data:
+    driver: local
+  redis-data:
+    driver: local
+  grafana-data:
+    driver: local
+  prometheus-data:
+    driver: local
+
+# ── Services ──────────────────────────────────────────────────────────────────
+services:
+
+  # ── PostgreSQL 16 + pgvector ──────────────────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: hme-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     hme_user
+      POSTGRES_PASSWORD: hme_password
+      POSTGRES_DB:       hook_mining
+      # Performance tuning
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=en_US.UTF-8"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hme_user -d hook_mining"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    command: >
+      postgres
+        -c max_connections=100
+        -c shared_buffers=256MB
+        -c effective_cache_size=768MB
+        -c maintenance_work_mem=128MB
+        -c checkpoint_completion_target=0.9
+        -c wal_buffers=16MB
+        -c default_statistics_target=100
+        -c random_page_cost=1.1
+        -c effective_io_concurrency=200
+        -c work_mem=4MB
+        -c min_wal_size=1GB
+        -c max_wal_size=4GB
+        -c log_min_duration_statement=1000
+    networks:
+      - hme-network
+
+  # ── Redis 7 ───────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: hme-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: >
+      redis-server
+        --appendonly yes
+        --appendfsync everysec
+        --maxmemory 512mb
+        --maxmemory-policy allkeys-lru
+        --save 900 1
+        --save 300 10
+        --save 60 10000
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - hme-network
+
+  # ── FastAPI API Server ────────────────────────────────────────────────────
+  api:
+    <<: *app-build
+    container_name: hme-api
+    command: >
+      uvicorn src.library.api.main:app
+        --host 0.0.0.0
+        --port 8000
+        --workers 2
+        --loop uvloop
+        --http httptools
+        --log-config config/logging.yaml
+        --access-log
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    networks:
+      - hme-network
+
+  # ── Celery Worker ─────────────────────────────────────────────────────────
+  worker:
+    <<: *app-build
+    container_name: hme-worker
+    command: >
+      celery -A src.pipeline.celery_app.celery_app worker
+        --loglevel=info
+        --concurrency=4
+        --queues=crawl,extract,classify,trend,default
+        --hostname=worker@%h
+        --max-tasks-per-child=100
+        --logfile=/app/logs/celery_worker.log
+    volumes:
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD-SHELL",
+             "celery -A src.pipeline.celery_app.celery_app inspect ping -d worker@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    networks:
+      - hme-network
+
+  # ── Celery Beat Scheduler ─────────────────────────────────────────────────
+  beat:
+    <<: *app-build
+    container_name: hme-beat
+    command: >
+      celery -A src.pipeline.celery_app.celery_app beat
+        --loglevel=info
+        --logfile=/app/logs/celery_beat.log
+    volumes:
+      - ./logs:/app/logs
+    # Only ONE beat instance should ever run at a time
+    # If scaling workers, never scale beat — it sends duplicate tasks
+    deploy:
+      replicas: 1
+    networks:
+      - hme-network
+
+  # ── Celery Flower (Task Monitoring UI) ───────────────────────────────────
+  flower:
+    <<: *app-build
+    container_name: hme-flower
+    command: >
+      celery -A src.pipeline.celery_app.celery_app flower
+        --port=5555
+        --broker=redis://redis:6379/0
+        --persistent=true
+        --db=/app/logs/flower.db
+        --max_tasks=10000
+    ports:
+      - "5555:5555"
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - hme-network
+
+  # ── Streamlit Dashboard ───────────────────────────────────────────────────
+  dashboard:
+    <<: *app-build
+    container_name: hme-dashboard
+    command: >
+      streamlit run src/library/dashboard/app.py
+        --server.port=8501
+        --server.address=0.0.0.0
+        --server.headless=true
+        --server.fileWatcherType=none
+        --browser.gatherUsageStats=false
+    ports:
+      - "8501:8501"
+    environment:
+      <<: *app-env
+      API_BASE_URL: http://api:8000
+    networks:
+      - hme-network
+
+  # ── Prometheus ────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    container_name: hme-prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--web.enable-lifecycle"
+      - "--web.console.libraries=/etc/prometheus/console_libraries"
+      - "--web.console.templates=/etc/prometheus/consoles"
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts:/etc/prometheus/alerts:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/ready || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - hme-network
+
+  # ── Grafana ────────────────────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: hme-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER:     admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP:     "false"
+      GF_SERVER_ROOT_URL:         http://localhost:3000
+      GF_INSTALL_PLUGINS:         ""
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+    depends_on:
+      - prometheus
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - hme-network

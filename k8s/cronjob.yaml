@@ -1,0 +1,59 @@
+# k8s/cronjob.yaml
+# ─────────────────────────────────────────────────────────────────────────────
+# Kubernetes CronJob for the weekly crawl pipeline trigger.
+#
+# This is the K8s equivalent of Celery Beat — triggers the weekly
+# crawl pipeline every Sunday at 2:00 AM UTC.
+#
+# Can be used as an alternative to Celery Beat in K8s-native environments.
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hme-weekly-crawl
+  labels:
+    app: hook-mining-engine
+    component: crawl-trigger
+spec:
+  schedule: "0 2 * * 0"          # Every Sunday at 2:00 AM UTC
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid       # Never run two crawls simultaneously
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  startingDeadlineSeconds: 3600   # If missed, run within 1 hour
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 14400  # Hard timeout: 4 hours
+      template:
+        metadata:
+          labels:
+            app: hook-mining-engine
+            component: crawl-trigger
+        spec:
+          serviceAccountName: hme-service-account
+          restartPolicy: OnFailure
+          containers:
+            - name: crawl-trigger
+              image: hook-mining-engine:latest
+              imagePullPolicy: IfNotPresent
+              command:
+                - python
+                - -c
+                - |
+                  import asyncio
+                  from src.pipeline.celery_app import weekly_crawl_pipeline
+                  result = weekly_crawl_pipeline.delay()
+                  print(f"Weekly crawl pipeline triggered: task_id={result.id}")
+              envFrom:
+                - secretRef:
+                    name: hme-secrets
+                - configMapRef:
+                    name: hme-config
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: 250m
+                  memory: 512Mi

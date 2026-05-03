@@ -1,0 +1,86 @@
+[
+  {
+    "hook_text": "Nobody tells you this about building a SaaS in 2025",
+    "expected_type": "curiosity_gap",
+    "expected_trigger": "curiosity",
+    "expected_promise": "insider_knowledge",
+    "platform": "reddit"
+  },
+  {
+    "hook_text": "I went from sleeping on a couch to running a $2M company in 3 years",
+    "expected_type": "transformation",
+    "expected_trigger": "aspiration",
+    "expected_promise": "transformation_story",
+    "platform": "linkedin"
+  },
+  {
+    "hook_text": "Everything you know about SEO is wrong. Here's the truth.",
+    "expected_type": "contrarian",
+    "expected_trigger": "surprise",
+    "expected_promise": "paradigm_shift",
+    "platform": "twitter"
+  },
+  {
+    "hook_text": "After building 12 startups, here are the only 3 metrics that matter",
+    "expected_type": "authority",
+    "expected_trigger": "trust",
+    "expected_promise": "expert_insight",
+    "platform": "hackernews"
+  },
+  {
+    "hook_text": "7 copywriting frameworks that 10x your conversion rate",
+    "expected_type": "list_format",
+    "expected_trigger": "curiosity",
+    "expected_promise": "tactical_advice",
+    "platform": "reddit"
+  },
+  {
+    "hook_text": "How to build a $10K/month newsletter in 90 days (step-by-step guide)",
+    "expected_type": "how_to_promise",
+    "expected_trigger": "ambition",
+    "expected_promise": "tactical_advice",
+    "platform": "linkedin"
+  },
+  {
+    "hook_text": "Stop wasting money on Facebook ads. Here's what actually works.",
+    "expected_type": "pain_point",
+    "expected_trigger": "frustration",
+    "expected_promise": "problem_solution",
+    "platform": "twitter"
+  },
+  {
+    "hook_text": "What if I told you that 90% of landing pages are leaving money on the table?",
+    "expected_type": "question_hook",
+    "expected_trigger": "curiosity",
+    "expected_promise": "hidden_opportunity",
+    "platform": "reddit"
+  },
+  {
+    "hook_text": "This marketing strategy is working right now in January 2025 — but it won't last",
+    "expected_type": "urgency",
+    "expected_trigger": "fomo",
+    "expected_promise": "time_sensitive",
+    "platform": "linkedin"
+  },
+  {
+    "hook_text": "In 2019, I was a broke college dropout. Today, I run a team of 40.",
+    "expected_type": "story_opener",
+    "expected_trigger": "inspiration",
+    "expected_promise": "transformation_story",
+    "platform": "twitter"
+  },
+  {
+    "hook_text": "Email marketing is dead. Here's what will replace it by 2026.",
+    "expected_type": "bold_claim",
+    "expected_trigger": "surprise",
+    "expected_promise": "paradigm_shift",
+    "platform": "hackernews"
+  },
+  {
+    "hook_text": "We got 10,000 users in 30 days with zero ad spend",
+    "expected_type": "social_proof",
+    "expected_trigger": "aspiration",
+    "expected_promise": "proof_of_results",
+    "platform": "reddit"
+  }
+]

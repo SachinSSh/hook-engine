@@ -1,0 +1,44 @@
+[
+  {
+    "id": "test_post_001",
+    "subreddit": "entrepreneur",
+    "title": "I grew my SaaS from $0 to $50K MRR in 18 months. Here's exactly how.",
+    "selftext": "In January 2024, I quit my job and started building a SaaS product. Nobody believed it would work. Here's the exact playbook I followed, step by step.\n\nStep 1: I validated the idea before writing a single line of code.\nStep 2: I built an MVP in 3 weeks using no-code tools.\nStep 3: I got my first 10 customers through cold outreach.",
+    "score": 850,
+    "num_comments": 234,
+    "upvote_ratio": 0.97,
+    "author": "saas_founder_test",
+    "created_utc": 1736936200,
+    "url": "https://reddit.com/r/entrepreneur/comments/test_post_001",
+    "is_self": true,
+    "permalink": "/r/entrepreneur/comments/test_post_001"
+  },
+  {
+    "id": "test_post_002",
+    "subreddit": "marketing",
+    "title": "Stop using these 5 email subject line formulas (they stopped working in 2024)",
+    "selftext": "I've sent over 2 million marketing emails last year. Here's what I learned:\n\nThe old formulas like 'You won't believe...' and 'Last chance...' are dead. Spam filters catch them instantly.\n\nWhat works now is personalization and genuine curiosity gaps.",
+    "score": 620,
+    "num_comments": 156,
+    "upvote_ratio": 0.94,
+    "author": "email_marketer_test",
+    "created_utc": 1736849600,
+    "url": "https://reddit.com/r/marketing/comments/test_post_002",
+    "is_self": true,
+    "permalink": "/r/marketing/comments/test_post_002"
+  },
+  {
+    "id": "test_post_003",
+    "subreddit": "copywriting",
+    "title": "The difference between a $50 and $5,000 landing page is ONE thing",
+    "selftext": "After writing 500+ landing pages for clients, I can tell you the #1 factor that separates mediocre pages from high-converting ones.\n\nIt's not the design. It's not the copy length. It's not the social proof.\n\nIt's the specificity of the promise in your headline.",
+    "score": 445,
+    "num_comments": 89,
+    "upvote_ratio": 0.95,
+    "author": "copywriter_test",
+    "created_utc": 1736763200,
+    "url": "https://reddit.com/r/copywriting/comments/test_post_003",
+    "is_self": true,
+    "permalink": "/r/copywriting/comments/test_post_003"
+  }
+]
